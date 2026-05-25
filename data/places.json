@@ -1,0 +1,24 @@
+[
+  {
+    "name": "First Camp Kolmården",
+    "lat": 58.6475,
+    "lon": 16.4447,
+    "type": "Camping",
+    "description": "Nära djurparken. Perfekt för barnfamiljer.",
+    "website": "https://firstcamp.se/destination/kolmarden-norrkoping",
+    "phone": "011-39 82 50",
+    "image_url": "https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7",
+    "pets_allowed": 1
+  },
+  {
+    "name": "Gränna Camping",
+    "lat": 58.0264,
+    "lon": 14.4647,
+    "type": "Camping",
+    "description": "Vid Vätterns strand. Gångavstånd till hamnen och polkagriskokerier.",
+    "website": "https://grannacamping.se",
+    "phone": "0390-107 06",
+    "image_url": "https://images.unsplash.com/photo-1496080174650-637e3f22fa03",
+    "pets_allowed": 1
+  }
+]

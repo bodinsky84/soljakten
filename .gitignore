@@ -1,0 +1,33 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Local SQLite databas (innehåller användardata, regenereras vid första start)
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Capacitor — native projects byggs på CI eller lokalt
+android/app/build/
+android/.gradle/
+android/local.properties
+ios/App/build/
+ios/Pods/
+
+# Test/coverage
+.nyc_output/
+*.lcov
+
+# Engångsskript / temp
+*.tmp

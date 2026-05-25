@@ -1,0 +1,13 @@
+{
+  "name": "Soljakten",
+  "description": "Sveriges bästa ruttplanerare för sol, camping och husbil. Hitta solen och lokala evenemang längs vägen.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "AI Route Planning",
+    "Real-time Weather Integration",
+    "Event Discovery",
+    "PWA Support"
+  ]
+}
