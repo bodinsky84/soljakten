@@ -1,17 +1,31 @@
 {
-  "name": "Soljakten",
+  "id": "/?source=pwa",
+  "name": "Soljakten — Solreseassistent",
   "short_name": "Soljakten",
-  "description": "Följ solen och hitta de bästa campingplatserna i Sverige med AI.",
-  "start_url": "/",
+  "description": "Följ solen och hitta de bästa campingplatserna, ställplatserna och gästhamnarna i Sverige.",
+  "lang": "sv-SE",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
   "background_color": "#0f172a",
   "theme_color": "#f97316",
+  "categories": ["travel", "navigation", "weather"],
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/869/869869.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "screenshots": []
 }

@@ -5,7 +5,7 @@
     "geolocation"
   ],
   "majorCapabilities": [
-    "AI Route Planning",
+    "Smart Route Planning",
     "Real-time Weather Integration",
     "Event Discovery",
     "PWA Support"

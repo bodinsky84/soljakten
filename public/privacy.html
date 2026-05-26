@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Integritetspolicy — Soljakten</title>
+<meta name="theme-color" content="#f97316" />
+<style>
+  :root { color-scheme: dark light; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 18px 80px; line-height: 1.6; color: #0f172a; background: #f8fafc; }
+  @media (prefers-color-scheme: dark) { body { color: #f1f5f9; background: #0f172a; } a { color: #fb923c; } h1,h2 { color: #fed7aa; } }
+  h1 { color: #ea580c; margin-top: 0; }
+  h2 { margin-top: 2rem; border-bottom: 1px solid #cbd5e1; padding-bottom: .25rem; }
+  code { background: rgba(127,127,127,.15); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95em; }
+  th, td { border: 1px solid #94a3b8; padding: 8px 10px; text-align: left; vertical-align: top; }
+  .meta { color: #64748b; font-size: 0.9em; }
+  a.back { display: inline-block; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+<a class="back" href="/">&larr; Tillbaka till Soljakten</a>
+<h1>Integritetspolicy</h1>
+<p class="meta">Senast uppdaterad: 2026-05-26 · Gäller tjänsten Soljakten (soljakten.fly.dev och tillhörande mobilappar).</p>
+
+<h2>1. Personuppgiftsansvarig</h2>
+<p>Personuppgiftsansvarig är utvecklaren bakom Soljakten. Kontakt sker via <a href="mailto:bodinsmail@gmail.com">bodinsmail@gmail.com</a>.</p>
+
+<h2>2. Vilka uppgifter vi behandlar</h2>
+<table>
+  <thead><tr><th>Kategori</th><th>Exempel</th><th>Rättslig grund (GDPR art. 6)</th><th>Lagringstid</th></tr></thead>
+  <tbody>
+    <tr><td>Kontouppgifter</td><td>E-post, valfritt användarnamn, lösenord (bcrypt-hashat) eller Google-ID</td><td>Avtal (1.b)</td><td>Tills kontot raderas</td></tr>
+    <tr><td>Profil</td><td>Visningsnamn, avatar-URL (från Google)</td><td>Avtal (1.b)</td><td>Tills kontot raderas</td></tr>
+    <tr><td>Favoriter & rutter</td><td>Sparade campingplatser, ruttdata, anteckningar, taggar</td><td>Avtal (1.b)</td><td>Tills användaren tar bort dem / kontot raderas</td></tr>
+    <tr><td>Rekommendationsanvändning</td><td>Antal anrop per dag (kvot/missbruksskydd), cachad väderprognos (utan ditt namn)</td><td>Berättigat intresse (1.f) — missbruksskydd</td><td>Cache: 4 h. Anropsräknare: 7 dagar.</td></tr>
+    <tr><td>Tekniska loggar</td><td>IP-adress (för rate-limit), HTTP-status, tidsstämpel</td><td>Berättigat intresse (1.f) — säkerhet</td><td>30 dagar</td></tr>
+    <tr><td>Plats-position</td><td>Lat/long när du aktivt frågar efter sol/väder/evenemang</td><td>Samtycke (1.a) — du tillåter platsåtkomst i webbläsaren/appen</td><td>Inte permanent — används endast för förfrågan</td></tr>
+  </tbody>
+</table>
+
+<h2>3. Tredjepartstjänster som behandlar dina uppgifter</h2>
+<ul>
+  <li><strong>Google Sign-In</strong> — om du loggar in med Google. Vi tar emot e-post, namn och profilbild. Se <a href="https://policies.google.com/privacy">Googles integritetspolicy</a>.</li>
+  <li><strong>Open-Meteo</strong> — väderdata och solprognoser. Endast lat/long skickas, ingen användaridentifierare. Soljakten använder <em>ingen</em> extern AI-tjänst — rekommendationer beräknas deterministiskt på vår egen server.</li>
+  <li><strong>OpenStreetMap</strong> — kartdata. Standardlogg hos OSM kan registrera IP vid tile-hämtning.</li>
+  <li><strong>Ticketmaster Discovery API</strong> — evenemang i närheten. Endast lat/long skickas, anropet sker från vår server.</li>
+  <li><strong>Fly.io</strong> — vår hosting-leverantör (region Stockholm). Lagrar databasen och processar all trafik.</li>
+</ul>
+<p>Vi säljer aldrig dina personuppgifter och delar dem inte för marknadsföringsändamål.</p>
+
+<h2>4. Cookies och lokal lagring</h2>
+<p>Soljakten använder endast <em>strikt nödvändig</em> lokal lagring (localStorage) för att hålla dig inloggad (JWT-token) och cacha funktionsdata. Vi använder <strong>inga</strong> spårningscookies, ingen reklam och ingen tredjepartsanalys (Google Analytics, Facebook Pixel etc.).</p>
+
+<h2>5. Dina rättigheter (GDPR)</h2>
+<ul>
+  <li><strong>Rätt till åtkomst</strong> — exportera all din data via <em>Inställningar → Ladda ner mina data</em> (eller <code>GET /api/account/export</code> med Bearer-token).</li>
+  <li><strong>Rätt till radering</strong> — radera ditt konto via <em>Inställningar → Radera konto</em> (eller <code>DELETE /api/account</code>). Detta tar bort alla dina uppgifter inom 7 dagar.</li>
+  <li><strong>Rätt till rättelse</strong> — ändra profil i inställningarna.</li>
+  <li><strong>Rätt till portabilitet</strong> — exportfilen är JSON och kan användas i andra system.</li>
+  <li><strong>Rätt att klaga</strong> hos Integritetsskyddsmyndigheten (IMY), <a href="https://www.imy.se">www.imy.se</a>.</li>
+</ul>
+
+<h2>6. Säkerhet</h2>
+<p>Lösenord lagras med bcrypt. All trafik krypteras med TLS 1.2+. Servern körs som icke-root i en härdad container. Innehållssäkerhetspolicy (CSP), rate-limiting och input-validering är aktiverat. Inga API-nycklar exponeras till klienten.</p>
+
+<h2>7. Barn</h2>
+<p>Tjänsten är inte riktad till barn under 13 år. Vi samlar inte medvetet in uppgifter från sådana användare.</p>
+
+<h2>8. Överföring utanför EU/EES</h2>
+<p>Google Sign-In (USA) och Ticketmaster kan medföra dataöverföring utanför EU. Dessa parter har certifierat sig under EU-US Data Privacy Framework eller har standardavtalsklausuler (SCC). Övriga leverantörer (Fly.io, OSM, Open-Meteo) körs inom EU.</p>
+
+<h2>9. Ändringar</h2>
+<p>Större ändringar i denna policy meddelas i appen och via e-post (om e-post angetts). Datumet ovan visar senaste ändring.</p>
+</body>
+</html>

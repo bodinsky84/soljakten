@@ -12,6 +12,7 @@ coverage/
 *.db-journal
 *.db-shm
 *.db-wal
+*.db.corrupt-backup-*
 
 # IDE
 .vscode/
@@ -22,6 +23,14 @@ coverage/
 android/app/build/
 android/.gradle/
 android/local.properties
+
+# Signering — får ALDRIG checkas in (skulle ge angripare full kontroll över appens uppdateringar)
+android/key.properties
+android/app/*.keystore
+android/app/*.jks
+*.keystore
+*.jks
+
 ios/App/build/
 ios/Pods/
 
@@ -31,3 +40,6 @@ ios/Pods/
 
 # Engångsskript / temp
 *.tmp
+
+# Fly.io secrets-backup (genereras av scripts/fly-setup.ps1)
+.fly-secrets-backup.txt

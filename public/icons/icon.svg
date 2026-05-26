@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Soljakten">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="55%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="70%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#sky)"/>
+  <g transform="translate(256 240)">
+    <g stroke="#fde68a" stroke-width="14" stroke-linecap="round">
+      <line x1="0" y1="-150" x2="0" y2="-110"/>
+      <line x1="0" y1="150" x2="0" y2="110"/>
+      <line x1="-150" y1="0" x2="-110" y2="0"/>
+      <line x1="150" y1="0" x2="110" y2="0"/>
+      <line x1="-106" y1="-106" x2="-78" y2="-78"/>
+      <line x1="106" y1="-106" x2="78" y2="-78"/>
+      <line x1="-106" y1="106" x2="-78" y2="78"/>
+      <line x1="106" y1="106" x2="78" y2="78"/>
+    </g>
+    <circle r="78" fill="url(#sun)"/>
+  </g>
+  <path d="M0 432 Q128 380 256 412 T512 392 L512 512 L0 512 Z" fill="#0f172a" opacity="0.85"/>
+</svg>

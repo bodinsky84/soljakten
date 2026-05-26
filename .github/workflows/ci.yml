@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Installera beroenden
+        run: npm ci
+
+      - name: Typkontroll
+        run: npm run lint
+
+      - name: Lint (ESLint)
+        run: npm run lint:eslint
+
+      - name: Enhetstester (vitest)
+        run: npm test
+
+      - name: Bygg klient + server
+        run: npm run build
+
+      - name: Pre-release-check (server-delen)
+        run: npm run release:check -- --server
+
+      - name: Säkerhetsaudit (prod-deps)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: false

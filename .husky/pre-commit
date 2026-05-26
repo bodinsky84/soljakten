@@ -1,0 +1,8 @@
+# Soljakten pre-commit gate.
+#   1) lint-staged    → ESLint --fix på endast staged *.{ts,tsx}-filer (snabb)
+#   2) tsc --noEmit   → hela projektet (TypeScript går inte att typecheka per-fil rättvist)
+#   3) vitest run     → 28-tests-svit (~3s)
+# Skip med `git commit --no-verify` ENDAST i nödfall (WIP på egen branch).
+npx lint-staged
+npm run lint
+npm test

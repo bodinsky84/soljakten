@@ -1,0 +1,19 @@
+# ================================================================
+# Soljakten Android signing config — KOPIERA till key.properties
+# och fyll i värdena. key.properties är gitignored.
+#
+# Skapa keystore (engång — gör INTE om):
+#   cd C:\ai\soljakten\android\app
+#   keytool -genkey -v -keystore soljakten-release.keystore \
+#           -alias soljakten -keyalg RSA -keysize 2048 -validity 10000
+#
+# VIKTIGT: Förlust av keystoren ELLER lösenordet = du kan ALDRIG mer
+# publicera uppdateringar till Play Store. Backup till:
+#   1. Lösenordshanterare (Bitwarden, 1Password, etc.)
+#   2. Offline-USB i bankfack/säkerhetsskåp
+# ================================================================
+
+storeFile=app/soljakten-release.keystore
+storePassword=BYT_MIG_KEYSTORE_LÖSENORD
+keyAlias=soljakten
+keyPassword=BYT_MIG_KEY_LÖSENORD

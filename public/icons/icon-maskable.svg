@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Soljakten">
+  <defs>
+    <radialGradient id="sky2" cx="50%" cy="40%" r="80%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="60%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <radialGradient id="sun2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="70%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </radialGradient>
+  </defs>
+  <!-- Full bleed bakgrund — maskable: viktigt innehåll i mitten (40% safe zone) -->
+  <rect width="512" height="512" fill="url(#sky2)"/>
+  <g transform="translate(256 260)">
+    <g stroke="#fde68a" stroke-width="11" stroke-linecap="round">
+      <line x1="0" y1="-95" x2="0" y2="-72"/>
+      <line x1="0" y1="95" x2="0" y2="72"/>
+      <line x1="-95" y1="0" x2="-72" y2="0"/>
+      <line x1="95" y1="0" x2="72" y2="0"/>
+      <line x1="-67" y1="-67" x2="-51" y2="-51"/>
+      <line x1="67" y1="-67" x2="51" y2="-51"/>
+      <line x1="-67" y1="67" x2="-51" y2="51"/>
+      <line x1="67" y1="67" x2="51" y2="51"/>
+    </g>
+    <circle r="52" fill="url(#sun2)"/>
+  </g>
+</svg>

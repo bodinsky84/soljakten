@@ -1,0 +1,47 @@
+version: 2
+updates:
+  # npm-dependencies: gruppera patch+minor för låg PR-volym, security-uppdateringar alltid separat.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    groups:
+      types:
+        patterns: ["@types/*"]
+      capacitor:
+        patterns: ["@capacitor/*"]
+      dev-minor-patch:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+      prod-patch:
+        dependency-type: production
+        update-types: ["patch"]
+    ignore:
+      # Capacitor 8 lyfts manuellt — major-uppgradering kräver android/ios-paritetstest.
+      - dependency-name: "@capacitor/*"
+        update-types: ["version-update:semver-major"]
+
+  # GitHub Actions
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 3
+
+  # Dockerfile (Node-base-image)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 2

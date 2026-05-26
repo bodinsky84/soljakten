@@ -1,0 +1,54 @@
+# Fly.io-konfiguration för Soljakten
+# Skapa app: fly launch --no-deploy   (eller fly apps create soljakten)
+# Skapa volym (en gång): fly volumes create soljakten_data --size 1 --region arn
+# Sätt secrets: fly secrets set JWT_SECRET=... GOOGLE_CLIENT_ID=... TICKETMASTER_API_KEY=... ADMIN_EMAIL=...
+# Deploy: fly deploy
+
+app = "soljakten"
+primary_region = "arn"  # Stockholm
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  DB_PATH = "/data/soljakten.db"
+  APP_URL = "https://soljakten.fly.dev"
+
+[[mounts]]
+  source = "soljakten_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 80
+    hard_limit = 200
+
+[[http_service.checks]]
+  # Liveness: processen lever. Triggar restart om den 5xxar.
+  interval = "30s"
+  timeout = "5s"
+  grace_period = "20s"
+  method = "GET"
+  path = "/healthz"
+
+[[http_service.checks]]
+  # Readiness: DB svarar. 503 → Fly slutar dirigera trafik men dödar inte podden.
+  interval = "15s"
+  timeout = "5s"
+  grace_period = "20s"
+  method = "GET"
+  path = "/readyz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

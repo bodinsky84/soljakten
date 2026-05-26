@@ -8,8 +8,9 @@ export default defineConfig(({mode}) => {
   return {
     plugins: [react(), tailwindcss()],
     define: {
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
+      // Maps-nyckeln måste vara HTTP-referer-begränsad i Google Cloud Console.
       'process.env.GOOGLE_MAPS_PLATFORM_KEY': JSON.stringify(env.GOOGLE_MAPS_PLATFORM_KEY || ''),
+      'process.env.GOOGLE_CLIENT_ID': JSON.stringify(env.GOOGLE_CLIENT_ID || ''),
     },
     resolve: {
       alias: {
@@ -24,7 +25,21 @@ export default defineConfig(({mode}) => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
     build: {
-      chunkSizeWarningLimit: 2000,
+      chunkSizeWarningLimit: 1000,
+      sourcemap: false,
+      rollupOptions: {
+        output: {
+          // Vendor-split: håller initial app-chunk liten genom att paketera
+          // tunga 3rd-party-libs separat. Browsern kan parallell-ladda och
+          // cachen invaliderar bara appens egen kod vid release.
+          manualChunks: {
+            'vendor-leaflet': ['leaflet', 'react-leaflet', 'react-leaflet-cluster', '@googlemaps/markerclusterer'],
+            'vendor-charts':  ['recharts'],
+            'vendor-motion':  ['motion'],
+            'vendor-icons':   ['lucide-react'],
+          },
+        },
+      },
     },
   };
 });

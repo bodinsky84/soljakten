@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useEffect, useState, useRef, useMemo, Suspense, lazy } from 'react';
 import { renderToString } from 'react-dom/server';
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
@@ -58,11 +58,24 @@ import {
   Sunrise,
   Sunset
 } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts';
+const SunChart = lazy(() => import('./components/charts/SunChart'));
 import { motion, AnimatePresence } from 'motion/react';
-import { GoogleGenAI } from "@google/genai";
 import { getRouteSuggestion, RouteSuggestion, getAiTip, getDailySunTip } from './services/aiService';
 import { getWeatherInfo } from './weatherIcons';
+import { auth as authStore, AuthUser } from './lib/api';
+import { login as apiLogin, register as apiRegister, logout as apiLogout, loginWithGoogle, initGoogleSignIn, renderGoogleButton, fetchMe } from './services/authService';
+import { listFavorites, upsertFavorite, syncFavorites } from './services/favoritesService';
+import { listRoutes, saveRoute as apiSaveRoute } from './services/routesService';
+import { getNearbyEvents } from './services/eventsService';
+import { api as httpApi } from './lib/api';
+import { exportMyData, deleteMyAccount } from './services/accountService';
+import type { Place, FavoriteDetail, Weather, Event, User as AppUser, GooglePlaceData } from './types';
+import { SWEDISH_LOCATIONS } from './constants/locations';
+import { CATEGORY_STYLES } from './constants/categories';
+import { GpsControl, MapZoomControls } from './components/map/MapControls';
+import { createUserIcon, createMarkerIcon } from './components/map/MarkerIcons';
+import { FlyToMarker, FitRouteBounds } from './components/map/MapEffects';
+import { FacilityIcon } from './components/FacilityIcon';
 
 // Fix for default Leaflet marker icons
 // @ts-ignore
@@ -72,331 +85,6 @@ L.Icon.Default.mergeOptions({
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 });
-
-// --- Types ---
-interface Place {
-  id: number;
-  name: string;
-  lat: number;
-  lon: number;
-  type: string;
-  description: string;
-  website?: string;
-  phone?: string;
-  image_url?: string;
-  image_urls?: string; // JSON
-  pets_allowed: number;
-  has_electricity?: number;
-  has_water?: number;
-  has_shower?: number;
-  has_wifi?: number;
-  has_latrine?: number;
-  has_grill?: number;
-  has_playground?: number;
-  is_accessible?: number;
-}
-
-interface FavoriteDetail {
-  placeId: number;
-  tags: string[];
-  notes: string;
-}
-
-interface Weather {
-  temp: number;
-  wind: number;
-  condition?: string;
-  daily?: {
-    time: string[];
-    temperature_2m_max: number[];
-    temperature_2m_min: number[];
-    weathercode: number[];
-    sunrise?: string[];
-    sunset?: string[];
-  };
-}
-
-interface Event {
-  name: string;
-  date: string;
-  url: string;
-  venue?: string;
-}
-
-interface User {
-  id: number;
-  username: string;
-}
-
-interface GooglePlaceData {
-  rating?: number;
-  userRatingCount?: number;
-  image_urls?: string[];
-  realName?: string;
-}
-
-// --- Components ---
-
-const GpsControl = ({ onLocate, hasOpenPanel }: { onLocate: (lat: number, lon: number) => void, hasOpenPanel: boolean }) => {
-  const map = useMap();
-  
-  const locate = () => {
-    map.locate().on('locationfound', (e) => {
-      onLocate(e.latlng.lat, e.latlng.lng);
-      map.flyTo(e.latlng, 13);
-    });
-  };
-
-  return (
-    <button 
-      onClick={locate}
-      className={`absolute bottom-6 z-[1000] bg-white p-4 rounded-3xl shadow-xl hover:bg-slate-50 active:scale-95 transition-all flex items-center justify-center border border-slate-100 ${hasOpenPanel ? 'right-6 lg:right-[480px]' : 'right-6'}`}
-      title="Min position"
-    >
-      <Compass className="w-6 h-6 text-sun-orange" />
-    </button>
-  );
-};
-
-const MapZoomControls = ({ hasOpenPanel }: { hasOpenPanel: boolean }) => {
-  const map = useMap();
-  
-  return (
-    <div className={`absolute bottom-24 z-[1000] flex flex-col gap-2 transition-all ${hasOpenPanel ? 'right-6 lg:right-[480px]' : 'right-6'}`}>
-      <button 
-        onClick={() => map.zoomIn()}
-        className="bg-white p-3 rounded-2xl shadow-xl hover:bg-slate-50 active:scale-95 transition-all flex items-center justify-center border border-slate-100"
-        title="Zooma in"
-      >
-        <Plus className="w-5 h-5 text-slate-700" />
-      </button>
-      <button 
-        onClick={() => map.zoomOut()}
-        className="bg-white p-3 rounded-2xl shadow-xl hover:bg-slate-50 active:scale-95 transition-all flex items-center justify-center border border-slate-100"
-        title="Zooma ut"
-      >
-        <Minus className="w-5 h-5 text-slate-700" />
-      </button>
-    </div>
-  );
-};
-
-
-// --- Constants & Helpers ---
-
-const SWEDISH_LOCATIONS: Record<string, [number, number]> = {
-  "stockholm": [59.3293, 18.0686],
-  "göteborg": [57.7089, 11.9746],
-  "goteborg": [57.7089, 11.9746],
-  "malmö": [55.6050, 13.0038],
-  "malmo": [55.6050, 13.0038],
-  "uppsala": [59.8586, 17.6389],
-  "västerås": [59.6099, 16.5448],
-  "vasteras": [59.6099, 16.5448],
-  "örebro": [59.2753, 15.2134],
-  "orebro": [59.2753, 15.2134],
-  "linköping": [58.4108, 15.6214],
-  "linkoping": [58.4108, 15.6214],
-  "helsingborg": [56.0465, 12.6945],
-  "jönköping": [57.7826, 14.1618],
-  "jonkoping": [57.7826, 14.1618],
-  "norrköping": [58.5877, 16.1880],
-  "norrkoping": [58.5877, 16.1880],
-  "gävle": [60.6749, 17.1413],
-  "gavle": [60.6749, 17.1413],
-  "umeå": [63.8258, 20.2630],
-  "umea": [63.8258, 20.2630],
-  "luleå": [65.5848, 22.1567],
-  "lulea": [65.5848, 22.1567],
-  "karlskrona": [56.1612, 15.5869],
-  "karlstad": [59.3793, 13.5036],
-  "halmstad": [56.6744, 12.8578],
-  "visby": [57.6348, 18.2948],
-  "kalmar": [56.6634, 16.3568],
-  "borgholm": [56.8790, 16.6540],
-  "ystad": [55.4295, 13.8200],
-  "trosa": [58.8978, 17.5501],
-  "mora": [61.0049, 14.5373],
-  "falun": [60.6031, 15.6254],
-  "sundsvall": [62.3908, 17.3069],
-  "östersund": [63.1767, 14.6361],
-  "ostersund": [63.1767, 14.6361],
-  "kiruna": [67.8558, 20.2253],
-  "piteå": [65.3172, 21.4794],
-  "pitea": [65.3172, 21.4794],
-  "stromstad": [58.9384, 11.1714],
-  "strömstad": [58.9384, 11.1714],
-  "marstrand": [57.8858, 11.5837],
-  "sandhamn": [59.2889, 18.9142],
-  "smögen": [58.3541, 11.2269],
-  "smogen": [58.3541, 11.2269],
-  "bua": [57.2405, 12.1130],
-  "gränna": [58.0255, 14.4622],
-  "granna": [58.0255, 14.4622],
-  "landskrona": [55.8708, 12.8302],
-  "stegeborg": [58.4411, 16.5983],
-  "kolmården": [58.6475, 16.4447],
-  "kolmarden": [58.6475, 16.4447],
-  "böda": [57.2796, 17.0483],
-  "boda": [57.2796, 17.0483],
-  "leksand": [60.7420, 14.9920],
-  "kneippbyn": [57.6083, 18.2394],
-  "åre": [63.3934, 13.0673],
-  "are": [63.3934, 13.0673],
-};
-
-const CATEGORY_STYLES: Record<string, { color: string, icon: any, fallback: string }> = {
-  'Camping': { 
-    color: '#f97316', 
-    icon: Tent, 
-    fallback: '/fallback/camping.jpg' 
-  },
-  'Ställplats': { 
-    color: '#34d399', 
-    icon: Truck, 
-    fallback: '/fallback/stallplats.jpg' 
-  },
-  'Gästhamn': { 
-    color: '#0ea5e9', 
-    icon: Anchor, 
-    fallback: '/fallback/gasthamn.jpg' 
-  },
-  'Annat': { 
-    color: '#94a3b8', 
-    icon: Info, 
-    fallback: '/fallback/camping.jpg' 
-  }
-};
-
-const createUserIcon = () => {
-  const iconHtml = renderToString(
-    <div className="relative flex items-center justify-center w-12 h-12">
-      <div className="absolute inset-0 bg-blue-500 rounded-full animate-ping opacity-30"></div>
-      <div className="relative flex items-center justify-center w-10 h-10 bg-gradient-to-r from-blue-500 to-indigo-600 border-[3px] border-white rounded-full shadow-2xl">
-        <Navigation className="w-5 h-5 text-white fill-white" />
-      </div>
-    </div>
-  );
-  
-  return L.divIcon({
-    html: iconHtml,
-    className: '',
-    iconSize: L.point(48, 48),
-    iconAnchor: L.point(24, 24),
-  });
-};
-
-const createMarkerIcon = (type: string, weather?: {temp: number, code: number}, isSelected?: boolean, isDarkMode?: boolean) => {
-  const style = CATEGORY_STYLES[type] || CATEGORY_STYLES['Annat'];
-  
-  if (weather) {
-    const weatherInfo = getWeatherInfo(weather.code);
-    const bg = isSelected ? style.color : (isDarkMode ? '#1e293b' : 'white');
-    const borderColor = isSelected ? (isDarkMode ? '#38bdf8' : 'white') : style.color;
-    const textColor = isSelected ? 'white' : (isDarkMode ? '#f8fafc' : style.color);
-    return L.divIcon({
-      html: `
-        <div style="
-          background-color: ${bg};
-          padding: 2px 4px 2px 2px;
-          border-radius: 12px;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          border: 2px solid ${borderColor};
-          box-shadow: ${isSelected ? '0 0 0 4px rgba(56, 189, 248, 0.5), 0 8px 16px rgba(0,0,0,0.3)' : '0 4px 8px rgba(0,0,0,0.15)'};
-          color: ${textColor};
-          font-weight: 900;
-          font-size: 11px;
-          font-family: inherit;
-          transform: ${isSelected ? 'scale(1.15)' : 'none'};
-          transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-          transform-origin: bottom center;
-        ">
-          <div style="width: 20px; height: 20px; border-radius: 10px; background-color: ${isSelected ? 'rgba(255,255,255,0.2)' : weatherInfo.bg}; color: ${isSelected ? 'white' : weatherInfo.color}; display:flex; align-items:center; justify-content:center;">
-             ${weatherInfo.svg}
-          </div>
-          <span>${weather.temp}°</span>
-        </div>
-      `,
-      className: 'weather-marker',
-      iconSize: L.point(54, 28, true),
-      iconAnchor: L.point(27, 28, true), // Adjusted anchor
-    });
-  }
-
-  return L.divIcon({
-    html: `
-      <div style="
-        background-color: ${style.color};
-        width: 32px;
-        height: 32px;
-        border-radius: 50% 50% 50% 0;
-        transform: rotate(-45deg) ${isSelected ? 'scale(1.2)' : 'none'};
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border: ${isSelected ? '3px solid white' : '2px solid white'};
-        box-shadow: ${isSelected ? '0 0 0 4px rgba(56, 189, 248, 0.5), 0 8px 16px rgba(0,0,0,0.3)' : '0 4px 6px rgba(0,0,0,0.2)'};
-        transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-        transform-origin: center center;
-      ">
-        <div style="transform: rotate(45deg); color: white;">
-           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-             ${type === 'Gästhamn' ? '<path d="M12 22V8M5 12h14M12 22c4.5 0 7-3.5 7-7 0-4-2-7-7-7s-7 3-7 7c0 3.5 2.5 7 7 7Z"/>' : 
-               type === 'Ställplats' ? '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-4.2a2 2 0 0 0-.2-1l-2.4-4.8a2 2 0 0 0-1.7-1H15v12Z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>' :
-               '<path d="m7 20 5-15 5 15"/><path d="m8 18h8"/>'
-             }
-           </svg>
-        </div>
-      </div>
-    `,
-    className: 'custom-marker-icon',
-    iconSize: [32, 32],
-    iconAnchor: [16, 32],
-    popupAnchor: [0, -32]
-  });
-};
-
-const FacilityIcon = ({ icon, label, active }: { icon: React.ReactNode, label: string, active: boolean }) => (
-  <div className={`flex flex-col items-center gap-2 p-3 rounded-2xl border transition-all ${active ? 'bg-sky-600 border-sky-600 text-white shadow-lg shadow-sky-600/30' : 'bg-white border-slate-100 text-slate-400 hover:border-sky-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-500 dark:hover:border-sky-600'}`}>
-    {icon}
-    <span className="text-[8px] font-black uppercase tracking-widest">{label}</span>
-  </div>
-);
-
-const FlyToMarker = ({ place }: { place: Place | null }) => {
-  const map = useMap();
-  useEffect(() => {
-    if (place) {
-      const zoom = 14;
-      const targetPoint = map.project([place.lat, place.lon], zoom);
-      
-      const isDesktop = window.innerWidth >= 1024;
-      if (isDesktop) {
-        // detail panel is 450px on the right, so we offset the map center 225px to the right
-        targetPoint.x += 225;
-      } else {
-        // detail panel is large on the bottom, so offset the map center down
-        targetPoint.y += window.innerHeight * 0.3;
-      }
-      
-      const newCenter = map.unproject(targetPoint, zoom);
-      map.flyTo(newCenter, zoom, { animate: true, duration: 1.5 });
-    }
-  }, [place, map]);
-  return null;
-};
-
-const FitRouteBounds = ({ coords }: { coords: [number, number][] }) => {
-  const map = useMap();
-  useEffect(() => {
-    if (coords && coords.length > 1) {
-      map.fitBounds(coords, { padding: [60, 60], maxZoom: 8, animate: true, duration: 2.0 });
-    }
-  }, [coords, map]);
-  return null;
-};
 
 const API_KEY =
   process.env.GOOGLE_MAPS_PLATFORM_KEY ||
@@ -447,21 +135,11 @@ export default function App() {
   const [aiCategoryUsed, setAiCategoryUsed] = useState<string>("");
   const [isPlanning, setIsPlanning] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(true); // Enabled for demo purposes as requested
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [dailySunTip, setDailySunTip] = useState<string | null>(null);
   const [showDailySunTip, setShowDailySunTip] = useState(true);
   const [savedRoutes, setSavedRoutes] = useState<any[]>([]);
   const [adminStats, setAdminStats] = useState<any>(null);
-
-  useEffect(() => {
-    if (showAdminModal && isAdmin) {
-      fetch('/php/admin/dashboard.php')
-        .then(res => res.json())
-        .then(setAdminStats)
-        .catch(() => {});
-    }
-  }, [showAdminModal, isAdmin]);
   const [aiHolidayType, setAiHolidayType] = useState<string>('husbil'); // husbil, tält, båt
   const [nearbySights, setNearbySights] = useState<string[]>([]);
   const [favoriteDetails, setFavoriteDetails] = useState<Record<number, FavoriteDetail>>(() => {
@@ -478,13 +156,20 @@ export default function App() {
   const [showFullscreenImage, setShowFullscreenImage] = useState(false);
   const [googleData, setGoogleData] = useState<GooglePlaceData | null>(null);
   
-  // Auth state
-  const [user, setUser] = useState<User | null>(null);
+  // Auth state — hydratera från localStorage så användaren förblir inloggad mellan reloads
+  const [user, setUser] = useState<AppUser | null>(() => authStore.getUser());
+  const isAdmin = !!user?.isAdmin;
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'login'|'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+
+  useEffect(() => {
+    if (showAdminModal && isAdmin) {
+      httpApi('/api/admin/stats').then(setAdminStats).catch(() => {});
+    }
+  }, [showAdminModal, isAdmin]);
   
   // AI Plan start point
   const [aiStartLocation, setAiStartLocation] = useState('');
@@ -615,8 +300,7 @@ export default function App() {
     }
     
     if (navigator.onLine) {
-      fetch('/php/filters.php')
-        .then(res => res.json())
+      httpApi<any[]>('/api/places', { auth: false })
         .then(data => {
           if (Array.isArray(data)) {
             setPlaces(data);
@@ -690,8 +374,7 @@ export default function App() {
   // Fetch true favorites on login
   useEffect(() => {
     if (user) {
-      fetch(`/php/auth/favorites.php?userId=${user.id}`)
-        .then(res => res.json())
+      listFavorites()
         .then(data => {
           if (data.favorites) {
             setFavorites(data.favorites);
@@ -704,7 +387,8 @@ export default function App() {
             });
             setFavoriteDetails(detailsMap);
           }
-        });
+        })
+        .catch(() => {});
     }
   }, [user]);
 
@@ -712,15 +396,10 @@ export default function App() {
     e.preventDefault();
     setAuthError('');
     try {
-      const endpoint = authMode === 'login' ? '/php/auth/login.php' : '/php/auth/register.php';
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      setUser(data.user);
+      const newUser = authMode === 'login'
+        ? await apiLogin(username, password)
+        : await apiRegister(username, password);
+      setUser(newUser);
       setShowAuthModal(false);
       setUsername('');
       setPassword('');
@@ -730,11 +409,53 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    apiLogout();
     setUser(null);
     setFavorites([]);
     setFavoriteDetails({});
     localStorage.removeItem('soljakten_favorites');
   };
+
+  // Google Sign-In — initialiseras när auth-modalen öppnas
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!showAuthModal) return;
+    const clientId = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || (process as any).env?.GOOGLE_CLIENT_ID;
+    if (!clientId) return;
+    let cancelled = false;
+    initGoogleSignIn(clientId, async (idToken) => {
+      try {
+        const u = await loginWithGoogle(idToken);
+        if (cancelled) return;
+        setUser(u);
+        setShowAuthModal(false);
+      } catch (err: any) {
+        setAuthError(err.message);
+      }
+    })
+      .then(() => {
+        if (!cancelled && googleBtnRef.current) renderGoogleButton(googleBtnRef.current);
+      })
+      .catch((err) => {
+        if (!cancelled) setAuthError(err.message);
+      });
+    return () => { cancelled = true; };
+  }, [showAuthModal]);
+
+  // Verifiera token mot servern vid uppstart — om token är ogiltig rensas state
+  useEffect(() => {
+    if (!user) return;
+    fetchMe().then((fresh) => {
+      if (!fresh) {
+        setUser(null);
+        setFavorites([]);
+        setFavoriteDetails({});
+      } else if (fresh.id !== user.id) {
+        setUser(fresh);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleMarkerClick = async (place: Place) => {
     setSelectedPlace(place);
@@ -818,9 +539,8 @@ export default function App() {
     const eventsPromise = (async () => {
       try {
         if (navigator.onLine) {
-          const eventRes = await fetch(`/php/event_lookup.php?lat=${place.lat}&lon=${place.lon}`);
-          const eventData = await eventRes.json();
-          setEvents(Array.isArray(eventData) ? eventData : []);
+          const eventData = await getNearbyEvents(parseFloat(place.lat as any), parseFloat(place.lon as any));
+          setEvents(eventData);
         }
       } catch (e) {
         console.error(e);
@@ -842,11 +562,7 @@ export default function App() {
       return next;
     });
     if (user) {
-      fetch('/php/auth/favorites.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user.id, placeId, notes, tags })
-      });
+      upsertFavorite(placeId, tags, notes).catch(() => {});
     }
   };
   const safeParseImageUrls = (val: any) => {
@@ -865,12 +581,7 @@ export default function App() {
       const next = prev.includes(id) ? prev.filter(f => f !== id) : [...prev, id];
       localStorage.setItem('soljakten_favorites', JSON.stringify(next));
       if (user) {
-        // Sync to server background
-        fetch('/php/auth/favorites.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: user.id, favorites: next })
-        });
+        syncFavorites(next).catch(() => {});
       }
       return next;
     });
@@ -883,20 +594,9 @@ export default function App() {
       return;
     }
     try {
-      const res = await fetch('/php/auth/routes.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: user.id,
-          title: aiSuggestion.destination,
-          holidayType: aiCategoryUsed,
-          routeData: aiSuggestion
-        })
-      });
-      if (res.ok) {
-        setApiErrors(prev => [...prev, "SUCCESS: Rutten sparades i Mina Sidor!"]);
-        loadSavedRoutes();
-      }
+      await apiSaveRoute(aiSuggestion.destination, aiCategoryUsed, aiSuggestion);
+      setApiErrors(prev => [...prev, "SUCCESS: Rutten sparades i Mina Sidor!"]);
+      loadSavedRoutes();
     } catch (e) {
       setApiErrors(prev => [...prev, "Kunde inte spara rutten."]);
     }
@@ -905,11 +605,8 @@ export default function App() {
   const loadSavedRoutes = async () => {
     if (!user) return;
     try {
-      const res = await fetch(`/php/auth/routes.php?userId=${user.id}`);
-      if (res.ok) {
-        const data = await res.json();
-        setSavedRoutes(data);
-      }
+      const data = await listRoutes();
+      setSavedRoutes(data);
     } catch (e) {}
   };
 
@@ -927,7 +624,7 @@ export default function App() {
       setAiTip(tip);
     } catch (err) {
       console.error(err);
-      setApiErrors(prev => [...prev, "Kunde inte hämta unikt AI-tips."]);
+      setApiErrors(prev => [...prev, "Kunde inte hämta tips just nu."]);
     } finally {
       setLoadingAiTip(false);
     }
@@ -1015,7 +712,7 @@ export default function App() {
       setFilterTypes([]);
     } catch (err) {
       console.error(err);
-      setApiErrors(prev => [...prev, "Kunde inte hämta rutten från AI."]);
+      setApiErrors(prev => [...prev, "Kunde inte beräkna rutt just nu."]);
     } finally {
       setIsPlanning(false);
     }
@@ -1424,26 +1121,15 @@ export default function App() {
                     <TrendingUp className="w-4 h-4" /> Solprognos rutt
                   </h3>
                   <div className={`h-48 w-full ${isDarkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-100'} p-4 rounded-[32px] border`}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={[
+                    <Suspense fallback={<div className="h-full w-full animate-pulse bg-slate-200/50 dark:bg-slate-700/50 rounded-2xl" />}>
+                      <SunChart data={[
                         { name: 'Start', prob: 40 },
                         { name: 'Stopp 1', prob: 65 },
                         { name: 'Stopp 2', prob: 85 },
                         { name: 'Stopp 3', prob: 95 },
                         { name: 'Mål', prob: 100 },
-                      ]}>
-                        <defs>
-                          <linearGradient id="colorProb" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#f97316" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#f97316" stopOpacity={0}/>
-                          </linearGradient>
-                        </defs>
-                        <Tooltip 
-                          contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', fontSize: '10px', fontWeight: 'bold' }}
-                        />
-                        <Area type="monotone" dataKey="prob" stroke="#f97316" strokeWidth={4} fillOpacity={1} fill="url(#colorProb)" />
-                      </AreaChart>
-                    </ResponsiveContainer>
+                      ]} />
+                    </Suspense>
                   </div>
                 </section>
 
@@ -1781,7 +1467,7 @@ export default function App() {
                    <div className="relative z-10">
                       <div className="flex items-center gap-2 mb-4">
                          <Sparkles className="w-4 h-4 text-sun-yellow fill-sun-yellow" />
-                         <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white/50">Lokal Guide AI</span>
+                         <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white/50">Lokal Guide</span>
                       </div>
                       
                       {aiTip ? (
@@ -2045,7 +1731,7 @@ export default function App() {
                 </div>
 
                 <div className="space-y-4 border-t border-slate-100 pt-6">
-                  <h4 className="text-[9px] font-black text-slate-400 uppercase tracking-widest italic flex items-center gap-2"><Sparkles className="w-3 h-3 text-sun-orange"/> Planera AI Rutt</h4>
+                  <h4 className="text-[9px] font-black text-slate-400 uppercase tracking-widest italic flex items-center gap-2"><Sparkles className="w-3 h-3 text-sun-orange"/> Planera Smart Rutt</h4>
                   <div className="space-y-3">
                     <div className={`flex ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'} p-1 rounded-xl gap-1`}>
                       {[
@@ -2252,7 +1938,47 @@ export default function App() {
                            )}
                          </div>
                       </div>
-                      <button 
+                      <div className="border-t border-slate-100 pt-4 space-y-2">
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest text-center">Min data (GDPR)</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await exportMyData();
+                              } catch (err: any) {
+                                setApiErrors((prev) => [...prev, 'Export misslyckades: ' + (err?.message || 'okänt fel')]);
+                              }
+                            }}
+                            className="bg-sky-50 hover:bg-sky-100 text-sky-700 font-black uppercase tracking-widest text-[10px] py-3 rounded-xl transition-all"
+                          >
+                            Exportera
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!confirm('Är du säker? Detta raderar ditt konto, dina favoriter och rutter permanent.')) return;
+                              if (!confirm('Sista chansen — fortsätt och radera kontot?')) return;
+                              try {
+                                await deleteMyAccount();
+                                setUser(null);
+                                setShowAuthModal(false);
+                              } catch (err: any) {
+                                setApiErrors((prev) => [...prev, 'Radering misslyckades: ' + (err?.message || 'okänt fel')]);
+                              }
+                            }}
+                            className="bg-red-50 hover:bg-red-100 text-red-700 font-black uppercase tracking-widest text-[10px] py-3 rounded-xl transition-all"
+                          >
+                            Radera konto
+                          </button>
+                        </div>
+                        <div className="flex justify-center gap-3 text-[10px] font-bold text-slate-400 pt-1">
+                          <a href="/privacy.html" target="_blank" rel="noreferrer" className="hover:text-sky-600">Integritet</a>
+                          <span>·</span>
+                          <a href="/terms.html" target="_blank" rel="noreferrer" className="hover:text-sky-600">Villkor</a>
+                        </div>
+                      </div>
+                      <button
                         onClick={handleLogout}
                         className="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-black uppercase tracking-widest text-xs py-4 rounded-2xl flex items-center justify-center gap-2 transition-all"
                       >
@@ -2293,13 +2019,20 @@ export default function App() {
                       >
                          {authMode === 'login' ? 'Logga in' : 'Skapa konto'}
                       </button>
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={() => setAuthMode(m => m === 'login' ? 'register' : 'login')}
                         className="w-full text-center text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-sun-orange transition-colors"
                       >
                          {authMode === 'login' ? 'Inget konto? Skapa här' : 'Har du redan konto? Logga in'}
                       </button>
+
+                      <div className="flex items-center gap-3 my-2">
+                        <div className="flex-1 h-px bg-slate-200" />
+                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Eller</span>
+                        <div className="flex-1 h-px bg-slate-200" />
+                      </div>
+                      <div ref={googleBtnRef} className="flex justify-center" />
                    </form>
                 )}
              </motion.div>
@@ -2480,9 +2213,9 @@ export default function App() {
                   Din Data, Dina Regler
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed font-medium">
-                  För att erbjuda dig en så bra upplevelse som möjligt använder vi cookies och lokal lagring. Vi sparar 
-                  dina favoriter, rutter och tillåter dig använda din GPS-position för att hitta smultronställen i närheten. 
-                  Läs vår <a href="#" onClick={(e) => { e.preventDefault(); setApiErrors(prev => [...prev, 'INFO: Vi värnar om din integritet. Vi säljer aldrig din data, all känslig platsinformation lagras enbart lokalt på din enhet (GDPR).']) }} className="text-sky-600 hover:underline">integritetspolicy</a> för mer detaljer.
+                  Soljakten använder endast lokal lagring för inloggning och funktion — inga spårningscookies, ingen reklam,
+                  ingen tredjepartsanalys. Din GPS-position skickas bara när du själv begär en närhetssökning.
+                  Läs mer i vår <a href="/privacy.html" target="_blank" rel="noreferrer" className="text-sky-600 hover:underline font-semibold">integritetspolicy</a> och våra <a href="/terms.html" target="_blank" rel="noreferrer" className="text-sky-600 hover:underline font-semibold">användarvillkor</a>.
                 </p>
               </div>
               <div className="flex gap-3 shrink-0 w-full md:w-auto">
