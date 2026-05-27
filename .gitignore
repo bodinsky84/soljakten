@@ -43,3 +43,6 @@ ios/Pods/
 
 # Fly.io secrets-backup (genereras av scripts/fly-setup.ps1)
 .fly-secrets-backup.txt
+
+# Android keystore-backup (genereras av scripts/generate-keystore.ps1)
+.keystore-backup.txt

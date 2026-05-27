@@ -76,6 +76,7 @@ import { GpsControl, MapZoomControls } from './components/map/MapControls';
 import { createUserIcon, createMarkerIcon } from './components/map/MarkerIcons';
 import { FlyToMarker, FitRouteBounds } from './components/map/MapEffects';
 import { FacilityIcon } from './components/FacilityIcon';
+import { ReviewsSection, RatingPill, StarRow } from './components/Reviews';
 
 // Fix for default Leaflet marker icons
 // @ts-ignore
@@ -776,9 +777,19 @@ export default function App() {
         </div>
 
         {/* Unified Search & Brand Header */}
-        <div className="absolute top-20 sm:top-16 md:top-4 left-4 right-4 md:left-4 z-[1002] flex flex-col md:flex-row gap-3 pointer-events-none md:max-w-md">
+        <div
+          className="absolute left-4 right-4 md:left-4 z-[1002] flex flex-col md:flex-row gap-3 pointer-events-none md:max-w-md"
+          style={{ top: 'max(env(safe-area-inset-top, 0px), 8px)' }}
+        >
            <div className="flex flex-col gap-2 pointer-events-auto w-full">
               <div className="flex items-center gap-2">
+                 <button
+                   type="button"
+                   aria-label="Soljakten"
+                   className={`p-2 rounded-[24px] border ${isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'} shadow-2xl active:scale-95 shrink-0 transition-all`}
+                 >
+                   <img src="/icons/icon.svg" alt="" className="w-8 h-8 block" />
+                 </button>
                  <div className="flex-1 relative group w-full">
                      <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-3">
                         <Sun className="w-5 h-5 text-sun-orange fill-sun-yellow" />
@@ -960,6 +971,14 @@ export default function App() {
                            />
                            <div>
                              <h3 className="font-black text-sm text-sky-900 tracking-tight leading-tight">{place.name.replace(' (Namn saknas)', '') || place.type}</h3>
+                             {(place.rating_count ?? 0) > 0 && (
+                               <div className="flex items-center gap-1 mt-1">
+                                 <StarRow value={place.avg_rating ?? 0} size="xs" />
+                                 <span className="text-[10px] font-bold text-slate-500">
+                                   {(place.avg_rating ?? 0).toFixed(1)} ({place.rating_count})
+                                 </span>
+                               </div>
+                             )}
                              <div className="flex flex-wrap gap-1 mt-1">
                                {place.has_electricity === 1 && <Zap className="w-3 h-3 text-sky-500" />}
                                {place.has_water === 1 && <Droplets className="w-3 h-3 text-blue-400" />}
@@ -1299,6 +1318,12 @@ export default function App() {
                       <div className="w-6 h-6 bg-slate-200 dark:bg-slate-700 rounded-full mb-2" />
                       <div className="w-16 h-8 bg-slate-200 dark:bg-slate-700 rounded-full mt-1" />
                     </div>
+                  ) : (selectedPlace.rating_count ?? 0) > 0 ? (
+                    <RatingPill
+                      avg={selectedPlace.avg_rating ?? 0}
+                      count={selectedPlace.rating_count ?? 0}
+                      isDarkMode={isDarkMode}
+                    />
                   ) : googleData?.rating ? (
                     <div className={`flex-[0_0_auto] min-w-[120px] bg-gradient-to-br ${isDarkMode ? 'from-amber-950/40 to-yellow-900/10 border-amber-800/50 text-amber-300' : 'from-yellow-50 to-amber-100 border-amber-200 text-amber-600'} p-6 rounded-[32px] border flex flex-col items-center`}>
                       <Star className="w-6 h-6 text-amber-500 fill-amber-500 mb-2" />
@@ -1460,6 +1485,21 @@ export default function App() {
                    <h3 className="text-[10px] uppercase font-black text-slate-400 mb-4 tracking-[0.4em]">Om {googleData?.realName || selectedPlace.name.replace(' (Namn saknas)', '') || selectedPlace.type}</h3>
                    <p className={`text-lg font-medium leading-relaxed ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>{selectedPlace.description}</p>
                 </section>
+
+                {/* Reviews */}
+                <ReviewsSection
+                  placeId={selectedPlace.id}
+                  user={user}
+                  isDarkMode={isDarkMode}
+                  onUpdated={(avg, count) => {
+                    setSelectedPlace((p) => (p ? { ...p, avg_rating: avg, rating_count: count } : p));
+                    setPlaces((list) =>
+                      list.map((p) =>
+                        p.id === selectedPlace.id ? { ...p, avg_rating: avg, rating_count: count } : p,
+                      ),
+                    );
+                  }}
+                />
 
                 {/* AI Local Guide Feature */}
                 <section className="bg-gradient-to-br from-sky-600 to-indigo-700 rounded-[32px] p-8 text-white relative overflow-hidden shadow-2xl shadow-sky-900/20">

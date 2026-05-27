@@ -21,6 +21,19 @@ export interface Place {
   has_grill?: number;
   has_playground?: number;
   is_accessible?: number;
+  avg_rating?: number;
+  rating_count?: number;
+}
+
+export interface Review {
+  id: number;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  updated_at: string;
+  user_id: number;
+  username: string | null;
+  display_name: string | null;
 }
 
 export interface FavoriteDetail {

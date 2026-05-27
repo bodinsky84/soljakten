@@ -114,6 +114,67 @@ const migrations: Migration[] = [
       `);
     },
   },
+  {
+    version: 2,
+    name: 'osm_import_and_reviews',
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE places ADD COLUMN osm_id INTEGER;
+        ALTER TABLE places ADD COLUMN osm_type TEXT;
+        ALTER TABLE places ADD COLUMN wikidata_id TEXT;
+        ALTER TABLE places ADD COLUMN avg_rating REAL NOT NULL DEFAULT 0;
+        ALTER TABLE places ADD COLUMN rating_count INTEGER NOT NULL DEFAULT 0;
+
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_places_osm
+          ON places(osm_type, osm_id) WHERE osm_id IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS idx_places_type ON places(type);
+        CREATE INDEX IF NOT EXISTS idx_places_avg_rating ON places(avg_rating DESC);
+
+        CREATE TABLE IF NOT EXISTS reviews (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          place_id INTEGER NOT NULL,
+          user_id INTEGER NOT NULL,
+          rating INTEGER NOT NULL CHECK(rating >= 1 AND rating <= 5),
+          comment TEXT,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(place_id, user_id),
+          FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_reviews_place ON reviews(place_id);
+        CREATE INDEX IF NOT EXISTS idx_reviews_user ON reviews(user_id);
+
+        CREATE TRIGGER IF NOT EXISTS trg_reviews_after_insert
+        AFTER INSERT ON reviews
+        BEGIN
+          UPDATE places
+          SET avg_rating = COALESCE((SELECT AVG(rating) FROM reviews WHERE place_id = NEW.place_id), 0),
+              rating_count = (SELECT COUNT(*) FROM reviews WHERE place_id = NEW.place_id)
+          WHERE id = NEW.place_id;
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS trg_reviews_after_update
+        AFTER UPDATE OF rating ON reviews
+        BEGIN
+          UPDATE places
+          SET avg_rating = COALESCE((SELECT AVG(rating) FROM reviews WHERE place_id = NEW.place_id), 0),
+              rating_count = (SELECT COUNT(*) FROM reviews WHERE place_id = NEW.place_id)
+          WHERE id = NEW.place_id;
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS trg_reviews_after_delete
+        AFTER DELETE ON reviews
+        BEGIN
+          UPDATE places
+          SET avg_rating = COALESCE((SELECT AVG(rating) FROM reviews WHERE place_id = OLD.place_id), 0),
+              rating_count = (SELECT COUNT(*) FROM reviews WHERE place_id = OLD.place_id)
+          WHERE id = OLD.place_id;
+        END;
+      `);
+    },
+  },
 ];
 
 function runMigrations() {

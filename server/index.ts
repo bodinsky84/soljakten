@@ -7,6 +7,7 @@ import { config } from './config.ts';
 import { logger } from './logger.ts';
 import db from './db/index.ts';
 import { seedIfEmpty } from './db/seed.ts';
+import { maybeBootstrapOsm } from './services/osm-bootstrap.ts';
 import { attachUser } from './middleware/auth.ts';
 import { generalLimiter } from './middleware/rateLimit.ts';
 import { errorHandler, notFound } from './middleware/errorHandler.ts';
@@ -20,6 +21,7 @@ import aiRoutes from './routes/ai.ts';
 import eventsRoutes from './routes/events.ts';
 import adminRoutes from './routes/admin.ts';
 import accountRoutes from './routes/account.ts';
+import reviewsRoutes from './routes/reviews.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -92,6 +94,7 @@ async function bootstrap() {
   app.use('/api/events', eventsRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/account', accountRoutes);
+  app.use('/api/reviews', reviewsRoutes);
 
   // Frontend — Vite middleware i dev, statisk dist i prod
   if (config.isDev) {
@@ -105,7 +108,10 @@ async function bootstrap() {
   } else {
     const distDir = path.join(projectRoot, 'dist');
     app.use(express.static(distDir, { index: false, maxAge: '7d' }));
-    app.get('*', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) return next();
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
   }
 
   app.use('/api/*', notFound);
@@ -116,6 +122,8 @@ async function bootstrap() {
 
   const server = app.listen(config.PORT, () => {
     logger.info({ port: config.PORT, env: config.NODE_ENV }, 'Soljakten startad');
+    // Fire-and-forget — kör efter listen() så health-checks svarar direkt
+    maybeBootstrapOsm();
   });
 
   // Graceful shutdown — viktigt för Fly/Render SIGTERM

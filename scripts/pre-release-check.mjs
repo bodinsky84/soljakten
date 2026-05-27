@@ -200,12 +200,13 @@ if (checkAndroid) {
     }
 
     // verifiera att keystoren faktiskt finns
+    // storeFile i key.properties är relativ till android/app/build.gradle (Gradle-konvention)
     const storeMatch = kp.match(/storeFile\s*=\s*(.+)/);
     if (storeMatch) {
-      const storePath = path.join(ROOT, 'android', storeMatch[1].trim());
+      const storePath = path.join(ROOT, 'android', 'app', storeMatch[1].trim());
       if (!fs.existsSync(storePath)) {
-        fail(`Keystore-fil saknas på "${storeMatch[1].trim()}"`,
-          'Kör keytool-kommandot från RELEASE_CHECKLIST.md för att skapa den');
+        fail(`Keystore-fil saknas på "android/app/${storeMatch[1].trim()}"`,
+          'Kör scripts/generate-keystore.ps1 för att skapa den');
       } else {
         ok('Keystore-fil finns på disk');
       }
