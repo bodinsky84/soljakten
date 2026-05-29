@@ -2,7 +2,7 @@
 # Multi-stage build — minimal runtime, native bindings byggs i first stage.
 
 # ----- Stage 1: bygg -----
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 
 # Verktyg som krävs för att bygga better-sqlite3 (Node-Gyp).
@@ -20,7 +20,7 @@ RUN npm run build
 RUN npm prune --omit=dev
 
 # ----- Stage 2: runtime -----
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production \
